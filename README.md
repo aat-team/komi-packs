@@ -64,8 +64,8 @@ KOMI 앱의 확장 팩 중 **검수한 것만** 올라가는 곳이에요. KOMI 
 
 ## 팩 올리기
 
-1. 팩의 버전을 올리고(`package.json`의 `version`), 그 커밋을 소스 저장소에 push해요.
-2. 이 저장소에 `packs/<id>.json`을 더하거나 고치는 PR을 열어요. 명세 팩이면 파일도 함께요.
+1. 코드 팩: 팩의 버전을 올리고(`package.json`의 `version`), 그 커밋을 소스 저장소에 push해요. 명세 팩: KOMI 앱의 설정 → 확장 팩 → 그 팩의 "파일로 저장"으로 파일을 꺼내요(휴대폰의 Download/KOMI에 설치된 그대로 저장돼요).
+2. 이 저장소에 `packs/<id>.json`을 더하거나 고치는 PR을 열어요. 명세 팩이면 파일도 `packs/<id>-<version>.komipack`으로 함께요.
 3. CI(check)가 등록 파일을 검사하고, 같은 저장소의 PR이면 발행될 파일을 실제로 빌드해 sha256을 보여 줘요.
 4. 검수: 소스(그 커밋)를 읽고, 팩이 쓰는 능력(`capabilities`, 예: 다른 앱 화면 읽기)이 하는 일에 맞는지, 앱 밖으로 무엇을 보내는지, 설명이 사실인지 봐요. 승인한 사람을 `reviewed`에 적어요.
 5. main에 합치면 CI(publish)가 빌드하고 `<id>-v<version>` 릴리스로 올린 뒤 `index.json`을 갱신해요.

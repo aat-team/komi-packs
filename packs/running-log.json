@@ -1,0 +1,10 @@
+{
+  "id": "running-log",
+  "kind": "spec",
+  "file": "packs/running-log-1.0.0.komipack",
+  "reviewed": {
+    "by": "cks-egg",
+    "at": "2026-11-28",
+    "notes": "코드 없는 명세 팩. 기본 도구는 에이전트·기기뿐이고 앱 능력을 쓰지 않음. 기록은 폰에만 저장. 지시문, 빠른 질문, 예약 제안 2개를 읽음."
+  }
+}

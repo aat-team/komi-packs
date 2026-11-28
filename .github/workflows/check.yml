@@ -1,0 +1,44 @@
+# Every change: the registry's own tests, and the entries and index.json agreeing. A pull request
+# from this repository also builds the entries it adds or changes, as publish would, so a review
+# sees the file that will be published (pull requests from forks get no secrets: a maintainer
+# builds those before merging).
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test and check
+        run: npm test && npm run check
+      - name: Build what this change would publish
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PACK_SOURCES_TOKEN: ${{ secrets.PACK_SOURCES_TOKEN }}
+          BUILDER_REF: ${{ vars.BUILDER_REF || 'main' }}
+          WORK: ${{ runner.temp }}/work
+          OUT: ${{ runner.temp }}/out
+        run: |
+          set -euo pipefail
+          ids=$(node scripts/registry.mjs plan)
+          if [[ -z "$ids" ]]; then echo "Nothing new to build."; exit 0; fi
+          for id in $ids; do
+            bash scripts/build-pack.sh "$id"
+            file=$(ls "$OUT/$id"/*.komipack)
+            node scripts/registry.mjs record "$id" "$file" >/dev/null
+            echo "### $id" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`$(basename "$file")\` · sha256 \`$(sha256sum "$file" | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+          npm run check

@@ -1,0 +1,11 @@
+{
+  "name": "komi-packs",
+  "private": true,
+  "description": "The KOMI pack registry: reviewed packs and the index the KOMI app reads.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "node scripts/registry.mjs check",
+    "test": "node --test tests/"
+  }
+}

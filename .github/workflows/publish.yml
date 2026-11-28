@@ -1,0 +1,68 @@
+# Publishes what was reviewed and merged: every entry in packs/ whose reviewed source (or spec
+# file) is not yet in index.json is built (scripts/build-pack.sh), released as
+# <id>-v<version> with its .komipack, and recorded in index.json, which this workflow commits.
+# A version is published once: a new review of a pack needs a new version in the pack.
+#
+# Secrets: PACK_SOURCES_TOKEN reads aat-team/komi-mobile (the builder) and the private pack
+# sources the entries name. Variables: BUILDER_REF (the app's branch to build with; main).
+name: publish
+
+on:
+  push:
+    branches: [main]
+    paths: ['packs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test and check
+        run: npm test && npm run check
+      - name: Build, release, and record
+        env:
+          PACK_SOURCES_TOKEN: ${{ secrets.PACK_SOURCES_TOKEN }}
+          BUILDER_REF: ${{ vars.BUILDER_REF || 'main' }}
+          GH_TOKEN: ${{ github.token }}
+          WORK: ${{ runner.temp }}/work
+          OUT: ${{ runner.temp }}/out
+        run: |
+          set -euo pipefail
+          ids=$(node scripts/registry.mjs plan)
+          if [[ -z "$ids" ]]; then echo "Nothing to publish."; exit 0; fi
+          for id in $ids; do
+            bash scripts/build-pack.sh "$id"
+            file=$(ls "$OUT/$id"/*.komipack)
+            builder=()
+            if [[ -f "$OUT/$id/BUILDER" ]]; then builder=(--builder "$(cat "$OUT/$id/BUILDER")"); fi
+            release=$(node scripts/registry.mjs record "$id" "$file" "${builder[@]}")
+            tag=$(jq -r .tag <<<"$release")
+            {
+              echo "Reviewed by $(node scripts/registry.mjs field "$id" reviewed.by) on $(node scripts/registry.mjs field "$id" reviewed.at)."
+              if [[ "$(node scripts/registry.mjs field "$id" kind)" == code ]]; then
+                echo "Source: $(node scripts/registry.mjs field "$id" source.repo)@$(node scripts/registry.mjs field "$id" source.commit)"
+                echo "Built with: $(cat "$OUT/$id/BUILDER")"
+              fi
+              echo "sha256: $(sha256sum "$file" | cut -d' ' -f1)"
+            } > notes.md
+            # Fails when the tag exists: a published version is never replaced.
+            gh release create "$tag" "$file" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+          done
+          npm run check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.json
+          git commit -m "index: ${ids//$'\n'/ }"
+          git push
